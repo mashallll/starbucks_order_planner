@@ -5,6 +5,7 @@ import 'database/app_database.dart';
 import 'models/menu_item.dart';
 import 'screens/order_planner_screen.dart';
 import 'screens/saved_orders_screen.dart';
+import 'screens/manage_menu_screen.dart';
 
 // Starbucks theme colours
 const Color starbucksGreen = Color(0xFF006241);
@@ -77,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Open saved orders and date search
+  // Open Saved Orders and date search
   void openSavedOrders() {
     Navigator.push(
       context,
@@ -85,6 +86,20 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context) => const SavedOrdersScreen(),
       ),
     );
+  }
+
+  // Open menu management and refresh on return
+  Future<void> openManageMenu() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ManageMenuScreen(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    refreshMenu();
   }
 
   @override
@@ -145,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 18),
 
-          // Open the Order Planner screen
+          // Open the Order Planner
           SizedBox(
             width: double.infinity,
             height: 54,
@@ -171,7 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 10),
 
-          // Open the Saved Orders screen
+          // Open Saved Orders
           SizedBox(
             width: double.infinity,
             height: 54,
@@ -180,6 +195,36 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(Icons.receipt_long),
               label: const Text(
                 'View Saved Orders',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: starbucksGreen,
+                backgroundColor: Colors.white,
+                side: const BorderSide(
+                  color: starbucksGreen,
+                  width: 1.5,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // Open Manage Menu
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: OutlinedButton.icon(
+              onPressed: openManageMenu,
+              icon: const Icon(Icons.edit_note),
+              label: const Text(
+                'Manage Menu',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -237,8 +282,6 @@ class _HomeScreenState extends State<HomeScreen> {
           FutureBuilder<List<MenuItem>>(
             future: menuItemsFuture,
             builder: (context, snapshot) {
-
-              // Display loading indicator
               if (snapshot.connectionState ==
                   ConnectionState.waiting) {
                 return const Center(
@@ -251,7 +294,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }
 
-              // Handle database errors
               if (snapshot.hasError) {
                 return Column(
                   children: [

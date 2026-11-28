@@ -340,4 +340,151 @@ class AppDatabase {
       items: items,
     );
   }
+
+
+  // Validate menu item details
+  void _validateMenuItem(MenuItem item) {
+    if (item.name.trim().isEmpty ||
+        item.category.trim().isEmpty ||
+        item.priceCents < 0) {
+      throw ArgumentError(
+        'Enter a valid name, category, and price.',
+      );
+    }
+  }
+
+  // CREATE: Add a new menu item
+  Future<int> addMenuItem(MenuItem item) async {
+    _validateMenuItem(item);
+
+    final db = await database;
+
+    return db.insert(
+      menuTable,
+      {
+        'name': item.name.trim(),
+        'category': item.category.trim(),
+        'price_cents': item.priceCents,
+      },
+    );
+  }
+
+  // UPDATE: Edit an existing menu item
+  Future<int> updateMenuItem(MenuItem item) async {
+    if (item.id == null) {
+      throw ArgumentError('Menu item ID is required.');
+    }
+
+    _validateMenuItem(item);
+
+    final db = await database;
+
+    return db.update(
+      menuTable,
+      {
+        'name': item.name.trim(),
+        'category': item.category.trim(),
+        'price_cents': item.priceCents,
+      },
+      where: 'id = ?',
+      whereArgs: [item.id],
+    );
+  }
+
+  // DELETE: Remove a menu item
+  Future<int> deleteMenuItem(int id) async {
+    final db = await database;
+
+    return db.delete(
+      menuTable,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  // Validate a saved order before updating it
+  void _validateOrderUpdate(OrderPlan plan) {
+    if (plan.id == null) {
+      throw ArgumentError('Order plan ID is required.');
+    }
+
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$')
+        .hasMatch(plan.date)) {
+      throw ArgumentError('Invalid order date.');
+    }
+
+    if (plan.budgetCents <= 0 || plan.items.isEmpty) {
+      throw ArgumentError(
+        'Enter a budget and select at least one item.',
+      );
+    }
+
+    final calculatedTotal = plan.items.fold<int>(
+      0,
+          (sum, item) => sum + item.priceCents,
+    );
+
+    if (plan.items.any((item) => item.priceCents < 0) ||
+        calculatedTotal != plan.totalCents ||
+        calculatedTotal > plan.budgetCents) {
+      throw ArgumentError(
+        'Order total must not exceed the budget.',
+      );
+    }
+  }
+
+  // UPDATE: Edit a saved plan and its selected items
+  Future<void> updateOrderPlan(OrderPlan plan) async {
+    _validateOrderUpdate(plan);
+
+    final db = await database;
+
+    await db.transaction((txn) async {
+      // Update the date, budget, and total
+      final updatedRows = await txn.update(
+        orderTable,
+        {
+          'plan_date': plan.date,
+          'budget_cents': plan.budgetCents,
+          'total_cents': plan.totalCents,
+        },
+        where: 'id = ?',
+        whereArgs: [plan.id],
+      );
+
+      if (updatedRows == 0) {
+        throw StateError('Order plan not found.');
+      }
+
+      // Remove the old selected items
+      await txn.delete(
+        orderItemsTable,
+        where: 'plan_id = ?',
+        whereArgs: [plan.id],
+      );
+
+      // Insert the updated selected items
+      for (final item in plan.items) {
+        await txn.insert(
+          orderItemsTable,
+          item.toMap(plan.id!),
+        );
+      }
+    });
+  }
+
+  // DELETE: Remove a saved order plan
+  Future<int> deleteOrderPlan(int id) async {
+    final db = await database;
+
+    // Related order items are deleted automatically
+    // through the ON DELETE CASCADE constraint
+    return db.delete(
+      orderTable,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../database/app_database.dart';
 import '../models/order_plan.dart';
+import 'edit_order_screen.dart';
 
 // Starbucks theme colours
 const Color savedGreen = Color(0xFF006241);
@@ -34,12 +35,12 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
     loadOrders();
   }
 
-  // Load saved orders from SQLite
+  // Load all saved orders from SQLite
   void loadOrders() {
     ordersFuture = AppDatabase.instance.getAllOrderPlans();
   }
 
-  // Format the selected date for database queries
+  // Format dates for database queries
   String get formattedDate {
     final year = selectedDate.year;
     final month = selectedDate.month.toString().padLeft(2, '0');
@@ -48,7 +49,18 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
     return '$year-$month-$day';
   }
 
-  // Open the date picker
+  // Display feedback to the user
+  void showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+  }
+
+  // Select a date to search
   Future<void> pickDate() async {
     final date = await showDatePicker(
       context: context,
@@ -57,19 +69,21 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
       lastDate: DateTime(2100),
     );
 
-    if (date != null && mounted) {
-      setState(() {
-        selectedDate = date;
-        searchedPlan = null;
-        hasSearched = false;
-        searchError = null;
-      });
-    }
+    if (!mounted || date == null) return;
+
+    setState(() {
+      selectedDate = date;
+      searchedPlan = null;
+      hasSearched = false;
+      searchError = null;
+    });
   }
 
-  // Find an order plan for the selected date
+  // Find a saved order by date
   Future<void> searchOrder() async {
     if (isSearching) return;
+
+    final date = formattedDate;
 
     setState(() {
       isSearching = true;
@@ -78,8 +92,8 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
     });
 
     try {
-      final plan = await AppDatabase.instance
-          .getOrderPlanByDate(formattedDate);
+      final plan =
+      await AppDatabase.instance.getOrderPlanByDate(date);
 
       if (!mounted) return;
 
@@ -91,9 +105,9 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
       if (!mounted) return;
 
       setState(() {
-        searchError = 'Unable to search saved orders.';
         searchedPlan = null;
         hasSearched = true;
+        searchError = 'Unable to search saved orders.';
       });
     } finally {
       if (mounted) {
@@ -104,7 +118,7 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
     }
   }
 
-  // Reload the saved order list
+  // Refresh the order list and current search result
   Future<void> refreshOrders() async {
     setState(() {
       loadOrders();
@@ -112,6 +126,79 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
 
     if (hasSearched) {
       await searchOrder();
+    }
+  }
+
+  // Open the Edit Order screen
+  Future<void> editOrder(OrderPlan plan) async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EditOrderScreen(plan: plan),
+      ),
+    );
+
+    if (!mounted || updated != true) return;
+
+    // Reload saved orders after editing
+    await refreshOrders();
+
+    if (!mounted) return;
+
+    showMessage('Order updated successfully!');
+  }
+
+  // Confirm and delete an existing order
+  Future<void> deleteOrder(OrderPlan plan) async {
+    if (plan.id == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Order?'),
+        content: Text(
+          'Are you sure you want to delete '
+              'the order for ${plan.date}?\n\n'
+              'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    try {
+      // Remove the selected order from SQLite
+      final deletedRows =
+      await AppDatabase.instance.deleteOrderPlan(plan.id!);
+
+      if (!mounted) return;
+
+      if (deletedRows == 0) {
+        showMessage('Order could not be found.');
+        return;
+      }
+
+      // Refresh the displayed order history
+      await refreshOrders();
+
+      if (!mounted) return;
+
+      showMessage('Order deleted successfully!');
+    } catch (error) {
+      showMessage('Unable to delete this order.');
     }
   }
 
@@ -162,11 +249,9 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
                 ),
                 SizedBox(height: 6),
                 Text(
-                  'Find an order by date or browse '
-                      'all your saved plans.',
-                  style: TextStyle(
-                    color: Colors.white,
-                  ),
+                  'Search, edit, or delete your '
+                      'saved Starbucks orders.',
+                  style: TextStyle(color: Colors.white),
                 ),
               ],
             ),
@@ -185,7 +270,7 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
 
           const SizedBox(height: 10),
 
-          // Select the date to query
+          // Date picker for searching
           Card(
             color: Colors.white,
             child: ListTile(
@@ -202,7 +287,7 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
 
           const SizedBox(height: 10),
 
-          // Search by date
+          // Search button
           SizedBox(
             width: double.infinity,
             height: 50,
@@ -221,7 +306,7 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
 
           const SizedBox(height: 16),
 
-          // Display the date query result
+          // Display the search result
           if (searchError != null)
             Card(
               color: Colors.white,
@@ -229,9 +314,7 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   searchError!,
-                  style: const TextStyle(
-                    color: Colors.red,
-                  ),
+                  style: const TextStyle(color: Colors.red),
                 ),
               ),
             )
@@ -252,8 +335,8 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
                       'No order plan found for $formattedDate',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: savedDarkGreen,
                         fontWeight: FontWeight.w600,
+                        color: savedDarkGreen,
                       ),
                     ),
                   ],
@@ -264,21 +347,24 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
               const Text(
                 'Search Result',
                 style: TextStyle(
-                  fontWeight: FontWeight.bold,
                   fontSize: 17,
+                  fontWeight: FontWeight.bold,
                   color: savedDarkGreen,
                 ),
               ),
               const SizedBox(height: 8),
+
               SavedOrderCard(
                 plan: searchedPlan!,
                 initiallyExpanded: true,
+                onEdit: () => editOrder(searchedPlan!),
+                onDelete: () => deleteOrder(searchedPlan!),
               ),
             ],
 
           const SizedBox(height: 26),
 
-          // All saved plans
+          // Display all saved plans
           const Text(
             'All Saved Plans',
             style: TextStyle(
@@ -292,14 +378,11 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
 
           const Text(
             'Newest dates first',
-            style: TextStyle(
-              color: Colors.black54,
-            ),
+            style: TextStyle(color: Colors.black54),
           ),
 
           const SizedBox(height: 12),
 
-          // Load saved plans from SQLite
           FutureBuilder<List<OrderPlan>>(
             future: ordersFuture,
             builder: (context, snapshot) {
@@ -342,9 +425,14 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
                 );
               }
 
+              // Display each saved order with CRUD actions
               return Column(
                 children: plans.map((plan) {
-                  return SavedOrderCard(plan: plan);
+                  return SavedOrderCard(
+                    plan: plan,
+                    onEdit: () => editOrder(plan),
+                    onDelete: () => deleteOrder(plan),
+                  );
                 }).toList(),
               );
             },
@@ -355,14 +443,18 @@ class _SavedOrdersScreenState extends State<SavedOrdersScreen> {
   }
 }
 
-// Display a saved plan and its selected items
+// Display an expandable saved order with Edit/Delete
 class SavedOrderCard extends StatelessWidget {
   final OrderPlan plan;
   final bool initiallyExpanded;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   const SavedOrderCard({
     super.key,
     required this.plan,
+    required this.onEdit,
+    required this.onDelete,
     this.initiallyExpanded = false,
   });
 
@@ -371,8 +463,10 @@ class SavedOrderCard extends StatelessWidget {
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: 10),
+
       child: ExpansionTile(
         initiallyExpanded: initiallyExpanded,
+
         leading: const CircleAvatar(
           backgroundColor: savedMint,
           child: Icon(
@@ -380,6 +474,7 @@ class SavedOrderCard extends StatelessWidget {
             color: savedGreen,
           ),
         ),
+
         title: Text(
           plan.date,
           style: const TextStyle(
@@ -387,14 +482,16 @@ class SavedOrderCard extends StatelessWidget {
             color: savedDarkGreen,
           ),
         ),
+
         subtitle: Text(
           '${plan.items.length} items • '
               '${plan.formattedTotal}',
         ),
+
         children: [
           const Divider(),
 
-          // Saved budget and order total
+          // Display budget and total
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: 16,
@@ -410,7 +507,9 @@ class SavedOrderCard extends StatelessWidget {
                     Text(plan.formattedBudget),
                   ],
                 ),
+
                 const SizedBox(height: 8),
+
                 Row(
                   mainAxisAlignment:
                   MainAxisAlignment.spaceBetween,
@@ -436,7 +535,7 @@ class SavedOrderCard extends StatelessWidget {
 
           const Divider(),
 
-          // Display each item saved with this order
+          // List the saved items
           ...plan.items.map(
                 (item) => ListTile(
               dense: true,
@@ -445,7 +544,41 @@ class SavedOrderCard extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 8),
+          const Divider(),
+
+          // Edit and Delete buttons
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              12, 4, 12, 12,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: savedGreen,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(width: 10),
+
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
