@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'database/app_database.dart';
 import 'models/menu_item.dart';
+import 'screens/order_planner_screen.dart';
 
 // Starbucks theme colours
 const Color starbucksGreen = Color(0xFF006241);
@@ -41,7 +42,7 @@ class StarbucksApp extends StatelessWidget {
   }
 }
 
-// Display the Home screen and database menu items
+// Display the Home screen and SQLite menu
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -50,22 +51,29 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-
   late Future<List<MenuItem>> menuItemsFuture;
 
   @override
   void initState() {
     super.initState();
-
-    // Load saved menu items from SQLite
     menuItemsFuture = AppDatabase.instance.getAllMenuItems();
   }
 
-  // Reload menu items from the database
+  // Reload menu items from SQLite
   void refreshMenu() {
     setState(() {
       menuItemsFuture = AppDatabase.instance.getAllMenuItems();
     });
+  }
+
+  // Navigate to the Order Planner screen
+  void openOrderPlanner() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const OrderPlannerScreen(),
+      ),
+    );
   }
 
   @override
@@ -87,7 +95,6 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-
           // Welcome banner
           Container(
             padding: const EdgeInsets.all(24),
@@ -103,9 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.white,
                   size: 38,
                 ),
-
                 SizedBox(height: 16),
-
                 Text(
                   'Your coffee, your budget.',
                   style: TextStyle(
@@ -114,9 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 SizedBox(height: 10),
-
                 Text(
                   'Plan your favourite Starbucks orders '
                       'while staying within your daily budget.',
@@ -126,6 +129,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // Open the daily order planner
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: FilledButton.icon(
+              onPressed: openOrderPlanner,
+              icon: const Icon(Icons.add_shopping_cart),
+              label: const Text(
+                'Plan My Order',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: starbucksGreen,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
             ),
           ),
 
@@ -163,12 +192,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 26),
 
-          // Load actual menu items from SQLite
+          // Display menu items stored in SQLite
           FutureBuilder<List<MenuItem>>(
             future: menuItemsFuture,
             builder: (context, snapshot) {
-
-              // Display a loading indicator
+              // Show loading indicator
               if (snapshot.connectionState ==
                   ConnectionState.waiting) {
                 return const Center(
@@ -189,9 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Unable to load menu items.',
                       style: TextStyle(color: Colors.red),
                     ),
-
                     const SizedBox(height: 8),
-
                     Text(
                       '${snapshot.error}',
                       textAlign: TextAlign.center,
@@ -200,7 +226,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Colors.black54,
                       ),
                     ),
-
                     TextButton(
                       onPressed: refreshMenu,
                       child: const Text('Try Again'),
@@ -209,14 +234,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }
 
-              // Retrieve the stored menu items
               final items = snapshot.data ?? [];
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
-                  // Menu title and item count
+                  // Menu heading and item count
                   Row(
                     mainAxisAlignment:
                     MainAxisAlignment.spaceBetween,
@@ -229,7 +252,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: darkGreen,
                         ),
                       ),
-
                       Text(
                         '${items.length} items',
                         style: const TextStyle(
@@ -245,14 +267,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const Text(
                     'Menu items loaded from SQLite',
-                    style: TextStyle(
-                      color: Colors.black54,
-                    ),
+                    style: TextStyle(color: Colors.black54),
                   ),
 
                   const SizedBox(height: 14),
 
-                  // Display each stored menu item
+                  // Build the menu from saved records
                   if (items.isEmpty)
                     const Text('No menu items available.')
                   else
@@ -269,7 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// Display an application feature card
+// Display an application feature
 class FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -290,15 +310,10 @@ class FeatureCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         contentPadding: const EdgeInsets.all(12),
-
         leading: CircleAvatar(
           backgroundColor: mintGreen,
-          child: Icon(
-            icon,
-            color: starbucksGreen,
-          ),
+          child: Icon(icon, color: starbucksGreen),
         ),
-
         title: Text(
           title,
           style: const TextStyle(
@@ -306,7 +321,6 @@ class FeatureCard extends StatelessWidget {
             color: darkGreen,
           ),
         ),
-
         subtitle: Text(description),
       ),
     );
@@ -322,24 +336,19 @@ class MenuPreviewItem extends StatelessWidget {
     required this.item,
   });
 
-  // Select an icon based on the item category
+  // Choose an icon based on the menu category
   IconData get categoryIcon {
     switch (item.category) {
       case 'Hot Coffee':
         return Icons.local_cafe;
-
       case 'Cold Drinks':
         return Icons.local_drink;
-
       case 'Tea':
         return Icons.emoji_food_beverage;
-
       case 'Bakery':
         return Icons.bakery_dining;
-
       case 'Food':
         return Icons.lunch_dining;
-
       default:
         return Icons.restaurant;
     }
@@ -351,13 +360,11 @@ class MenuPreviewItem extends StatelessWidget {
       color: Colors.white,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
-
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 6,
         ),
-
         leading: CircleAvatar(
           backgroundColor: mintGreen,
           child: Icon(
@@ -365,7 +372,6 @@ class MenuPreviewItem extends StatelessWidget {
             color: starbucksGreen,
           ),
         ),
-
         title: Text(
           item.name,
           style: const TextStyle(
@@ -373,14 +379,10 @@ class MenuPreviewItem extends StatelessWidget {
             color: darkGreen,
           ),
         ),
-
         subtitle: Text(
           item.category,
-          style: const TextStyle(
-            fontSize: 12,
-          ),
+          style: const TextStyle(fontSize: 12),
         ),
-
         trailing: Text(
           item.formattedPrice,
           style: const TextStyle(
