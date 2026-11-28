@@ -1,17 +1,21 @@
 
 import 'package:flutter/material.dart';
 
-// Starbucks-inspired application colours
+import 'database/app_database.dart';
+import 'models/menu_item.dart';
+
+// Starbucks theme colours
 const Color starbucksGreen = Color(0xFF006241);
 const Color darkGreen = Color(0xFF1E3932);
 const Color cream = Color(0xFFF7F5EF);
 const Color mintGreen = Color(0xFFD4E9E2);
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const StarbucksApp());
 }
 
-// Main application and theme configuration
+// Configure the application theme
 class StarbucksApp extends StatelessWidget {
   const StarbucksApp({super.key});
 
@@ -30,7 +34,6 @@ class StarbucksApp extends StatelessWidget {
           backgroundColor: cream,
           foregroundColor: darkGreen,
           elevation: 0,
-          centerTitle: false,
         ),
       ),
       home: const HomeScreen(),
@@ -38,29 +41,53 @@ class StarbucksApp extends StatelessWidget {
   }
 }
 
-// Home screen displaying the app overview and menu preview
-class HomeScreen extends StatelessWidget {
+// Display the Home screen and database menu items
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+
+  late Future<List<MenuItem>> menuItemsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Load saved menu items from SQLite
+    menuItemsFuture = AppDatabase.instance.getAllMenuItems();
+  }
+
+  // Reload menu items from the database
+  void refreshMenu() {
+    setState(() {
+      menuItemsFuture = AppDatabase.instance.getAllMenuItems();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const Icon(
+          Icons.local_cafe,
+          color: starbucksGreen,
+        ),
         title: const Text(
           'Starbucks Planner',
           style: TextStyle(
             fontWeight: FontWeight.bold,
           ),
         ),
-        leading: const Icon(
-          Icons.local_cafe,
-          color: starbucksGreen,
-        ),
       ),
 
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+
           // Welcome banner
           Container(
             padding: const EdgeInsets.all(24),
@@ -76,7 +103,9 @@ class HomeScreen extends StatelessWidget {
                   color: Colors.white,
                   size: 38,
                 ),
+
                 SizedBox(height: 16),
+
                 Text(
                   'Your coffee, your budget.',
                   style: TextStyle(
@@ -85,7 +114,9 @@ class HomeScreen extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+
                 SizedBox(height: 10),
+
                 Text(
                   'Plan your favourite Starbucks orders '
                       'while staying within your daily budget.',
@@ -132,41 +163,105 @@ class HomeScreen extends StatelessWidget {
 
           const SizedBox(height: 26),
 
-          // Static menu preview; database integration comes next
-          const Text(
-            'Menu Preview',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: darkGreen,
-            ),
-          ),
+          // Load actual menu items from SQLite
+          FutureBuilder<List<MenuItem>>(
+            future: menuItemsFuture,
+            builder: (context, snapshot) {
 
-          const SizedBox(height: 6),
+              // Display a loading indicator
+              if (snapshot.connectionState ==
+                  ConnectionState.waiting) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(
+                      color: starbucksGreen,
+                    ),
+                  ),
+                );
+              }
 
-          const Text(
-            'Sample items and prices',
-            style: TextStyle(color: Colors.black54),
-          ),
+              // Handle database errors
+              if (snapshot.hasError) {
+                return Column(
+                  children: [
+                    const Text(
+                      'Unable to load menu items.',
+                      style: TextStyle(color: Colors.red),
+                    ),
 
-          const SizedBox(height: 12),
+                    const SizedBox(height: 8),
 
-          const MenuPreviewItem(
-            name: 'Caffè Latte',
-            price: '\$5.25',
-            icon: Icons.local_cafe,
-          ),
+                    Text(
+                      '${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                      ),
+                    ),
 
-          const MenuPreviewItem(
-            name: 'Iced Matcha Latte',
-            price: '\$6.25',
-            icon: Icons.emoji_food_beverage,
-          ),
+                    TextButton(
+                      onPressed: refreshMenu,
+                      child: const Text('Try Again'),
+                    ),
+                  ],
+                );
+              }
 
-          const MenuPreviewItem(
-            name: 'Butter Croissant',
-            price: '\$3.75',
-            icon: Icons.bakery_dining,
+              // Retrieve the stored menu items
+              final items = snapshot.data ?? [];
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+
+                  // Menu title and item count
+                  Row(
+                    mainAxisAlignment:
+                    MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Starbucks Menu',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: darkGreen,
+                        ),
+                      ),
+
+                      Text(
+                        '${items.length} items',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: starbucksGreen,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  const Text(
+                    'Menu items loaded from SQLite',
+                    style: TextStyle(
+                      color: Colors.black54,
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // Display each stored menu item
+                  if (items.isEmpty)
+                    const Text('No menu items available.')
+                  else
+                    ...items.map(
+                          (item) => MenuPreviewItem(item: item),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -174,7 +269,7 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-// Card explaining a main application feature
+// Display an application feature card
 class FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -195,10 +290,15 @@ class FeatureCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         contentPadding: const EdgeInsets.all(12),
+
         leading: CircleAvatar(
           backgroundColor: mintGreen,
-          child: Icon(icon, color: starbucksGreen),
+          child: Icon(
+            icon,
+            color: starbucksGreen,
+          ),
         ),
+
         title: Text(
           title,
           style: const TextStyle(
@@ -206,24 +306,44 @@ class FeatureCard extends StatelessWidget {
             color: darkGreen,
           ),
         ),
+
         subtitle: Text(description),
       ),
     );
   }
 }
 
-// Displays a sample menu item and its price
+// Display a menu item retrieved from SQLite
 class MenuPreviewItem extends StatelessWidget {
-  final String name;
-  final String price;
-  final IconData icon;
+  final MenuItem item;
 
   const MenuPreviewItem({
     super.key,
-    required this.name,
-    required this.price,
-    required this.icon,
+    required this.item,
   });
+
+  // Select an icon based on the item category
+  IconData get categoryIcon {
+    switch (item.category) {
+      case 'Hot Coffee':
+        return Icons.local_cafe;
+
+      case 'Cold Drinks':
+        return Icons.local_drink;
+
+      case 'Tea':
+        return Icons.emoji_food_beverage;
+
+      case 'Bakery':
+        return Icons.bakery_dining;
+
+      case 'Food':
+        return Icons.lunch_dining;
+
+      default:
+        return Icons.restaurant;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -231,23 +351,42 @@ class MenuPreviewItem extends StatelessWidget {
       color: Colors.white,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
+
       child: ListTile(
-        leading: Icon(
-          icon,
-          color: starbucksGreen,
-          size: 30,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 6,
         ),
-        title: Text(
-          name,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
+
+        leading: CircleAvatar(
+          backgroundColor: mintGreen,
+          child: Icon(
+            categoryIcon,
+            color: starbucksGreen,
           ),
         ),
+
+        title: Text(
+          item.name,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: darkGreen,
+          ),
+        ),
+
+        subtitle: Text(
+          item.category,
+          style: const TextStyle(
+            fontSize: 12,
+          ),
+        ),
+
         trailing: Text(
-          price,
+          item.formattedPrice,
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: starbucksGreen,
+            fontSize: 15,
           ),
         ),
       ),
