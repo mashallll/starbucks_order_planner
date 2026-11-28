@@ -230,13 +230,14 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
         'Order saved successfully for $date!',
       );
 
-    } catch (error) {
+    } catch (error, stackTrace) {
+      // Print the actual SQLite error for debugging
+      debugPrint('SAVE ORDER ERROR: $error');
+      debugPrint('STACK TRACE: $stackTrace');
+
       if (!mounted) return;
 
-      showMessage(
-        'Unable to save order. '
-            'Check whether a plan already exists for this date.',
-      );
+      showMessage('Save failed: $error');
 
     } finally {
       if (mounted) {
