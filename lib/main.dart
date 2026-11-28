@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'database/app_database.dart';
 import 'models/menu_item.dart';
 import 'screens/order_planner_screen.dart';
+import 'screens/saved_orders_screen.dart';
 
 // Starbucks theme colours
 const Color starbucksGreen = Color(0xFF006241);
@@ -66,12 +67,22 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Navigate to the Order Planner screen
+  // Open the daily Order Planner
   void openOrderPlanner() {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const OrderPlannerScreen(),
+      ),
+    );
+  }
+
+  // Open saved orders and date search
+  void openSavedOrders() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SavedOrdersScreen(),
       ),
     );
   }
@@ -134,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 18),
 
-          // Open the daily order planner
+          // Open the Order Planner screen
           SizedBox(
             width: double.infinity,
             height: 54,
@@ -151,6 +162,36 @@ class _HomeScreenState extends State<HomeScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: starbucksGreen,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // Open the Saved Orders screen
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: OutlinedButton.icon(
+              onPressed: openSavedOrders,
+              icon: const Icon(Icons.receipt_long),
+              label: const Text(
+                'View Saved Orders',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: starbucksGreen,
+                backgroundColor: Colors.white,
+                side: const BorderSide(
+                  color: starbucksGreen,
+                  width: 1.5,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -196,7 +237,8 @@ class _HomeScreenState extends State<HomeScreen> {
           FutureBuilder<List<MenuItem>>(
             future: menuItemsFuture,
             builder: (context, snapshot) {
-              // Show loading indicator
+
+              // Display loading indicator
               if (snapshot.connectionState ==
                   ConnectionState.waiting) {
                 return const Center(
@@ -267,12 +309,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const Text(
                     'Menu items loaded from SQLite',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(
+                      color: Colors.black54,
+                    ),
                   ),
 
                   const SizedBox(height: 14),
 
-                  // Build the menu from saved records
+                  // Display each menu item
                   if (items.isEmpty)
                     const Text('No menu items available.')
                   else
@@ -312,7 +356,10 @@ class FeatureCard extends StatelessWidget {
         contentPadding: const EdgeInsets.all(12),
         leading: CircleAvatar(
           backgroundColor: mintGreen,
-          child: Icon(icon, color: starbucksGreen),
+          child: Icon(
+            icon,
+            color: starbucksGreen,
+          ),
         ),
         title: Text(
           title,
